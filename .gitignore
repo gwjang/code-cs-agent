@@ -1,0 +1,22 @@
+# Gradle
+build/
+.gradle/
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Local config (시크릿 포함 — 절대 커밋 금지)
+local.properties
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Compiled
+*.class
+
+# Agent data
+.csagent/

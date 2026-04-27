@@ -1,0 +1,13 @@
+# Google AI (Gemini) API Key
+# https://aistudio.google.com/apikey 에서 발급받으세요.
+API_KEY=your-gemini-api-key-here
+
+# GitHub Personal Access Token
+# https://github.com/settings/tokens 에서 발급받으세요.
+# 퍼블릭 레포: public_repo (read-only) 권한으로 충분합니다.
+# 프라이빗 레포: repo (read) 권한이 필요합니다.
+GITHUB_TOKEN=your-github-token-here
+
+# Redis 연결 URL
+# 형식: redis://host:port/db-index
+REDIS_URL=redis://localhost:6379/0

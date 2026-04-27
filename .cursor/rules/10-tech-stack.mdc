@@ -1,0 +1,32 @@
+---
+description: Locked tech stack and project conventions
+alwaysApply: true
+---
+
+# 기술 스택
+
+| 항목 | 결정 |
+|---|---|
+| 언어 | Kotlin 2.3.20 |
+| 런타임 | JDK 17 |
+| 에이전트 프레임워크 | Koog 0.7.2 (`koog-agents`, `koog-tools`) |
+| LLM | Google Gemini (`koog-google`) |
+| HTTP | Ktor (server-netty / client-cio) |
+| 직렬화 | kotlinx-serialization |
+| 캐시 | Redis (Kreds 클라이언트) |
+| 빌드 | Gradle (Kotlin DSL) + version catalog (`libs.versions.toml`) |
+| 시크릿 | `local.properties` → `API_KEY`, `REDIS_URL`, `GITHUB_TOKEN` |
+
+## 컨벤션
+
+- 패키지 루트: `com.spoqa.csagent.*`
+- 새 의존성은 **version catalog에 등록 후 alias로 참조**. 직접 좌표 인라인 금지.
+- Gradle 설정 변경 시 `local.properties.example` 동기화.
+- 시크릿은 `local.properties`에서만 로드. 코드에 하드코딩 금지.
+
+## 금지
+
+- Maven 빌드 (Gradle 고정)
+- Gemini 외 LLM 프로바이더 추가 (단일 LLM 정책)
+- Spring 프레임워크 도입
+- `local.properties` 커밋

@@ -1,0 +1,45 @@
+---
+description: GitHub fetch strategy, hybrid search, and agent flow architecture
+alwaysApply: true
+---
+
+# 아키텍처
+
+## GitHub 코드 접근 원칙
+
+- **온디맨드 fetch + SHA 기반 캐시** (캐시 상세: `25-caching.mdc`)
+- 레포를 미리 클론하거나 전체를 한 번에 가져오지 않는다.
+- 순서: tree 탐색 → LLM이 후보 파일 선택 → 필요한 파일만 fetch → 부족하면 반복 (max 5회)
+
+## Hybrid 검색 (3축)
+
+각각 별도 **Koog Tool**로 노출. LLM이 질문에 따라 선택·조합.
+
+| Tool | 방식 | 용도 |
+|---|---|---|
+| `searchByPath` | 파일/디렉토리 이름 매칭 | "PaymentService 어디 있어?" |
+| `searchByCode` | GitHub Code Search API (lexical) | "이 함수 어디서 호출돼?" |
+| `searchBySemantic` | RAG (V1.5+, 그 전은 stub) | "할인 관련 로직 찾아줘" |
+| `getRepoInfo` | default branch + latest SHA | 레포 메타 확인 |
+| `getTree` | 파일 경로 목록 | 구조 파악 |
+| `getFile` | 파일 본문 | 실제 코드 fetch |
+
+## RAG 단계별 계획
+
+| 단계 | 내용 |
+|---|---|
+| **V1** | path + code search + SHA 캐시. `searchBySemantic` = stub (미인덱싱 안내) |
+| **V1.5** | in-memory RAG 활성. 함수/클래스 단위 청킹 |
+| **V2** | 외부 vector store + 파서 기반 청킹 |
+
+## 인터페이스 분리
+
+- `CacheStore` — V1 `RedisCacheStore` (25-caching 참조)
+- `VectorStore` — V1 stub → V1.5 in-memory → V2 Qdrant 교체 가능
+
+## 금지
+
+- 레포 전체 일괄 fetch
+- 미인증 GitHub API 호출 (PAT 필수)
+- RAG 슬라이딩 윈도우 청킹 (함수/클래스 단위 청킹만)
+- `VectorStore`, `CacheStore` 구현체를 호출부에 직접 의존

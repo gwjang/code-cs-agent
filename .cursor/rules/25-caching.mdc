@@ -1,0 +1,73 @@
+---
+description: Redis cache patterns, key conventions, and CacheStore interface
+alwaysApply: true
+---
+
+# 캐시 설계
+
+## 저장소
+
+- **Redis** (Kreds 클라이언트 — 코루틴 네이티브)
+- 연결 설정: `local.properties` → `REDIS_URL` (예: `redis://localhost:6379/0`)
+- DB index로 다른 서비스와 namespace 분리 권장
+
+## Cacheable 래퍼 패턴
+
+GitHub 클라이언트를 캐시-우선 래퍼로 감싼다. 호출 측은 캐시 존재를 모른다.
+
+```kotlin
+// ✅ GOOD
+class CachedGitHubClient(
+    private val real: GitHubClient,
+    private val store: CacheStore,
+) : GitHubClient {
+    override suspend fun getFile(owner: String, repo: String, sha: String, path: String): String {
+        val key = "csagent:v1:blob:$sha"
+        return store.get(key, String::class.java)
+            ?: real.getFile(owner, repo, sha, path).also { store.set(key, it) }
+    }
+}
+
+// ❌ BAD — 캐시 로직을 tool body에 인라인
+```
+
+## 키 컨벤션
+
+```
+csagent:v1:blob:{blobSha}                        # 파일 본문 (영구)
+csagent:v1:tree:{owner}/{repo}@{commitSha}       # tree 스냅샷 (영구)
+csagent:v1:repo-meta:{owner}/{repo}              # default branch + latest sha (TTL)
+```
+
+- prefix `csagent:v1:` 필수 — 타 서비스 key 충돌 방지
+- 직렬화 포맷 변경 시 `v1` → `v2` 올려 일괄 무효화
+
+## TTL 정책
+
+- **영구 (TTL 없음)**: blob, tree — SHA가 불변성 보장
+- **짧은 TTL**: repo metadata만 — `24.hours`
+- TTL은 `kotlin.time.Duration` 사용. 매직 숫자 (`60_000L`) 금지
+
+## CacheStore 인터페이스
+
+```kotlin
+interface CacheStore {
+    suspend fun <T : Any> get(key: String, type: Class<T>): T?
+    suspend fun <T : Any> set(key: String, value: T, ttl: Duration? = null)
+}
+```
+
+- 구현: `RedisCacheStore` (Kreds)
+- 테스트 시: `InMemoryCacheStore` (`ConcurrentHashMap`)
+
+## 관측성
+
+- 캐시 miss: `logger.debug { "cache miss: key=$key" }`
+- 메트릭(hit/miss)은 V2에서 추가
+
+## 금지
+
+- 캐시 로직을 useCase/tool body에 인라인
+- TTL 기반 blob/tree 무효화
+- prefix 없는 캐시 키
+- TTL 매직 숫자
